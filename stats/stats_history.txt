@@ -500,3 +500,8 @@
    -> PowerSetSetup-1.02.2-portable.zip: 19 (+2)
    -> PowerSetSetup-1.02.2-portable.7z: 6 (+1)
 
+[04.12.2026] Всего установок: 777 (+6 за день)
+   -> PowerSetSetup_Installer-1.02.2.exe: 429 (+4)
+   -> PowerSetSetup_Installer-1.0.2.exe: 138 (+1)
+   -> PowerSetSetup-1.02.2-portable.zip: 20 (+1)
+
