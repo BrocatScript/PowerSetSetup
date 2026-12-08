@@ -1,5 +1,5 @@
 
-name: Generate All SHA256 Checksums
+name: Generate SHA256 Checksums
 
 on:
   workflow_dispatch:
@@ -11,239 +11,191 @@ permissions:
 
 jobs:
   checksums:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: main
 
-      - name: Install extraction tools
+      - name: Install tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y software-properties-common
-          sudo add-apt-repository -y multiverse
           sudo apt-get update
           sudo apt-get install -y innoextract 7zip 7zip-rar
 
-      - name: Generate SHA256 for all releases
+      - name: Generate checksums for all releases
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          python3 - <<'PY'
+          python3 <<'PY'
           import hashlib
           import json
           import os
+          import pathlib
+          import shutil
           import subprocess
           import tempfile
-          from pathlib import Path
 
           repo = os.environ["REPO"]
-          env = os.environ.copy()
+          output = pathlib.Path("sha256.txt")
+          lines = [
+              "PowerSetSetup SHA256 Checksums",
+              "=" * 50,
+              ""
+          ]
 
           def sha256(path):
-              digest = hashlib.sha256()
+              h = hashlib.sha256()
+              with open(path, "rb") as f:
+                  for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                      h.update(chunk)
+              return h.hexdigest()
 
-              with path.open("rb") as f:
-                  for chunk in iter(
-                      lambda: f.read(1024 * 1024), b""
-                  ):
-                      digest.update(chunk)
+          def add_hash(label, path):
+              lines.append(f"{label} - SHA256: {sha256(path)}")
 
-              return digest.hexdigest()
+          def find_app(folder):
+              matches = [
+                  p for p in pathlib.Path(folder).rglob("*")
+                  if p.is_file() and p.name.lower() == "powersetsetup.exe"
+              ]
+              return matches[0] if matches else None
 
-          def find_app(directory):
-              return sorted(
-                  p for p in directory.rglob("*")
-                  if p.is_file()
-                  and p.name.lower() == "powersetup.exe"
-              )
+          releases = json.loads(subprocess.check_output([
+              "gh", "release", "list",
+              "--repo", repo,
+              "--limit", "1000",
+              "--json", "tagName,isDraft"
+          ], text=True))
 
-          releases = json.loads(subprocess.check_output(
-              [
-                  "gh", "release", "list",
-                  "--repo", repo,
-                  "--limit", "1000",
-                  "--json", "tagName,isDraft"
-              ],
-              text=True,
-              env=env
-          ))
+          releases = [r for r in releases if not r["isDraft"]]
 
-          releases = [
-              r for r in releases if not r["isDraft"]
-          ]
+          with tempfile.TemporaryDirectory() as temp:
+              for release in releases:
+                  tag = release["tagName"]
+                  print(f"Processing {tag}")
 
-          if not releases:
-              raise SystemExit("No published releases found!")
+                  release_dir = pathlib.Path(temp) / tag
+                  release_dir.mkdir(parents=True, exist_ok=True)
 
-          latest_tag = releases[0]["tagName"]
+                  subprocess.run([
+                      "gh", "release", "download", tag,
+                      "--repo", repo,
+                      "--dir", str(release_dir)
+                  ], check=False)
 
-          output = [
-              "PowerSetSetup SHA256 Checksums",
-              "=" * 60,
-              "",
-          ]
+                  assets = [
+                      p for p in release_dir.iterdir()
+                      if p.is_file() and p.name.lower() != "sha256.txt"
+                  ]
 
-          for release in releases:
-              tag = release["tagName"]
+                  lines.append(f"Version: {tag}")
+                  lines.append("")
+                  lines.append("[Full]")
 
-              print(f"\nProcessing release: {tag}")
+                  installers = [
+                      p for p in assets
+                      if p.suffix.lower() == ".exe"
+                      and "installer" in p.name.lower()
+                  ]
 
-              full = []
-              full_apps = []
-              portable = []
-              portable_apps = []
+                  for installer in installers:
+                      add_hash(installer.name, installer)
 
-              with tempfile.TemporaryDirectory() as temp:
-                  root = Path(temp)
-                  assets_dir = root / "assets"
-                  assets_dir.mkdir()
+                      extracted = release_dir / "installer_extracted"
+                      extracted.mkdir(exist_ok=True)
 
-                  result = subprocess.run(
-                      [
-                          "gh", "release", "download", tag,
-                          "--repo", repo,
-                          "--dir", str(assets_dir)
-                      ],
-                      env=env,
-                      text=True,
-                      capture_output=True
-                  )
+                      result = subprocess.run([
+                          "innoextract",
+                          "--extract",
+                          "--output-dir", str(extracted),
+                          str(installer)
+                      ], capture_output=True, text=True)
 
-                  if result.returncode != 0:
-                      print(f"Download warning: {result.stderr}")
-
-                  assets = sorted(
-                      p for p in assets_dir.iterdir()
-                      if p.is_file()
-                      and p.name.lower() != "sha256.txt"
-                  )
-
-                  for asset in assets:
-                      name = asset.name
-                      ext = asset.suffix.lower()
-                      digest = sha256(asset)
-
-                      print(f"Hashing: {name}")
-
-                      if ext in {".zip", ".7z", ".rar"}:
-                          portable.append(
-                              f"{name} - SHA256: {digest}"
-                          )
-
-                          extract_dir = root / (
-                              "portable_" + str(len(portable))
-                          )
-                          extract_dir.mkdir()
-
-                          result = subprocess.run(
-                              [
-                                  "7zz", "x", "-y",
-                                  f"-o{extract_dir}",
-                                  str(asset)
-                              ],
-                              capture_output=True,
-                              text=True
-                          )
-
-                          if result.returncode != 0:
-                              print(
-                                  f"Archive extraction warning: {name}"
+                      if result.returncode == 0:
+                          app = find_app(extracted)
+                          if app:
+                              add_hash(
+                                  f"Application (from {installer.name})",
+                                  app
                               )
-
-                          apps = find_app(extract_dir)
-
-                          if apps:
-                              for app in apps:
-                                  portable_apps.append(
-                                      f"{app.name} "
-                                      f"(from {name}) - SHA256: "
-                                      f"{sha256(app)}"
-                                  )
                           else:
-                              portable_apps.append(
-                                  f"PowerSetSetup.exe "
-                                  f"(from {name}) - NOT FOUND"
+                              lines.append(
+                                  f"Application (from {installer.name}): "
+                                  "NOT FOUND"
                               )
-
-                      elif ext == ".exe" and "installer" in name.lower():
-                          full.append(
-                              f"{name} - SHA256: {digest}"
-                          )
-
-                          extract_dir = root / "full_app"
-                          extract_dir.mkdir(exist_ok=True)
-
-                          result = subprocess.run(
-                              [
-                                  "innoextract", "-d",
-                                  str(extract_dir), str(asset)
-                              ],
-                              capture_output=True,
-                              text=True
-                          )
-
-                          if result.returncode != 0:
-                              print(
-                                  f"InnoExtract warning: {result.stderr}"
-                              )
-
-                          apps = find_app(extract_dir)
-
-                          if apps:
-                              for app in apps:
-                                  full_apps.append(
-                                      f"{app.name} "
-                                      f"(from installer) - SHA256: "
-                                      f"{sha256(app)}"
-                                  )
-                          else:
-                              full_apps.append(
-                                  "PowerSetSetup.exe "
-                                  "(from installer) - NOT FOUND"
-                              )
-
                       else:
-                          full.append(
-                              f"{name} - SHA256: {digest}"
+                          lines.append(
+                              f"Installer extraction failed: {installer.name}"
                           )
+                          print(result.stderr)
 
-              output.extend([
-                  f"Version: {tag}",
-                  "",
-                  "[Full]",
-                  *(full or ["No files found."]),
-                  "",
-                  "[Full / Application]",
-                  *(full_apps or ["No application found."]),
-                  "",
-                  "[Portable / Archives]",
-                  *(portable or ["No archives found."]),
-                  "",
-                  "[Portable / Application]",
-                  *(portable_apps or ["No application found."]),
-                  "",
-                  "=" * 60,
-                  "",
-              ])
+                  if not installers:
+                      lines.append("No installer found.")
 
-          Path("sha256.txt").write_text(
-              "\n".join(output),
-              encoding="utf-8"
-          )
+                  lines.append("")
+                  lines.append("[Portable]")
 
-          Path("latest_release.txt").write_text(
-              latest_tag,
-              encoding="utf-8"
-          )
+                  archives = [
+                      p for p in assets
+                      if p.suffix.lower() in (".zip", ".7z", ".rar")
+                  ]
 
-          print("\nSHA256 generation completed!")
+                  for archive in archives:
+                      add_hash(archive.name, archive)
+
+                      extracted = release_dir / (
+                          "extracted_" + archive.name
+                      )
+                      extracted.mkdir(exist_ok=True)
+
+                      result = subprocess.run([
+                          "7z", "x", "-y",
+                          f"-o{extracted}",
+                          str(archive)
+                      ], capture_output=True, text=True)
+
+                      if result.returncode == 0:
+                          app = find_app(extracted)
+                          if app:
+                              add_hash(
+                                  f"Application (from {archive.name})",
+                                  app
+                              )
+                          else:
+                              lines.append(
+                                  f"Application (from {archive.name}): "
+                                  "NOT FOUND"
+                              )
+                      else:
+                          lines.append(
+                              f"Archive extraction failed: {archive.name}"
+                          )
+                          print(result.stderr)
+
+                  if not archives:
+                      lines.append("No portable archives found.")
+
+                  lines.append("")
+                  lines.append("-" * 50)
+                  lines.append("")
+
+          output.write_text("\n".join(lines), encoding="utf-8")
+          print(output.read_text(encoding="utf-8"))
           PY
 
-      - name: Commit checksum file to main
+      - name: Upload checksum file to latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          latest=$(gh release list --repo "$REPO" --limit 1 --json tagName --jq '.[0].tagName')
+
+          if [ -n "$latest" ]; then
+            gh release upload "$latest" sha256.txt --repo "$REPO" --clobber
+          fi
+
+      - name: Commit checksum file
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -252,16 +204,5 @@ jobs:
 
           if ! git diff --cached --quiet; then
             git commit -m "Update SHA256 checksums"
-            git push origin HEAD:main
+            git push
           fi
-
-      - name: Upload SHA256 to latest Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          TAG=$(cat latest_release.txt)
-
-          gh release upload "$TAG" sha256.txt \
-            --repo "$REPO" \
-            --clobber
