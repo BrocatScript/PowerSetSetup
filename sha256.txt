@@ -1,0 +1,69 @@
+PowerSetSetup SHA256 Checksums
+==================================================
+
+Version: v1.02.2
+
+[Full]
+PowerSetSetup_Installer-1.02.2.exe - SHA256: 63f3f8aed617f3a2b6144d7a557ae6b3b72437805af8cb3a4cb22f08fbd103f7
+
+[Portable]
+PowerSetSetup-1.02.2-portable.7z - SHA256: 6a0635df467aa4711470c4c795933d8861908b434fe59f7be42927b9fa8ad9b6
+PowerSetSetup-1.02.2-portable.rar - SHA256: 38a1e4f73c613dd7720584003e40fc93673deed93c2288ffa77452ba6ad9cdaa
+PowerSetSetup-1.02.2-portable.zip - SHA256: 75bd32fdffa1c61aeac28004b01a4d62962454304ba54dae5959de81b46a671c
+
+--------------------------------------------------
+
+Version: v1.0.2build1
+
+[Full]
+PowerSetSetup_Installer-1.0.2.exe - SHA256: 83f09522c64e1204da446361bfc370cf327e65a110519113bb4b7c6b9c2e6ff2
+
+[Portable]
+PowerSetSetup-1.0.2build1.7z - SHA256: 95ef835bd0d0ec0d691a2844133bea5425673dabb040da93e3dbdbe026aada08
+PowerSetSetup-1.0.2build1.rar - SHA256: 98c670a8c907cbedb4e1828c3077dfffc706825ce3b26e7d30daa246d6262c48
+PowerSetSetup-1.0.2build1.zip - SHA256: c5cda8acceca74276c5238f1e124f6c12181dd7e81f1e257a1d91fd88dc0de3e
+
+--------------------------------------------------
+
+Version: v1.0.2-beta.1
+
+[Full]
+No files found.
+
+[Portable]
+PowerSetSetup-1.0.2beta.1.zip - SHA256: 22c838eebb6c1d12edd7194aaf10a02914704405500734580c4b337a3e3b571f
+
+--------------------------------------------------
+
+Version: v1.0.1fix
+
+[Full]
+PowerSetSetup_Installer-1.0.1fix.exe - SHA256: c01c17980463d0fc13d3075af5aa651729b7ddd0d079702ec903a082699e71ac
+
+[Portable]
+PowerSetSetup-1.0.1fix.rar - SHA256: 48353017ad6a1f371c5a90a2b8a7d1f26bba0c06a301ba4b3ad892b7a8f751eb
+PowerSetSetup-1.0.1fix.zip - SHA256: 48353017ad6a1f371c5a90a2b8a7d1f26bba0c06a301ba4b3ad892b7a8f751eb
+
+--------------------------------------------------
+
+Version: v1.0.1
+
+[Full]
+No files found.
+
+[Portable]
+PowerSetSetup-1.0.1.rar - SHA256: 75c68fb1d4e21da177386e3d5e6f273af9818e46e24d9ba911a745b1f427af3b
+PowerSetSetup-1.0.1.zip - SHA256: 75c68fb1d4e21da177386e3d5e6f273af9818e46e24d9ba911a745b1f427af3b
+
+--------------------------------------------------
+
+Version: v1.0.0
+
+[Full]
+No files found.
+
+[Portable]
+PowerSetSetup-1.0.0.rar - SHA256: 383d9fc85e107937bf29ad75e73269aa7125f6ea609dda8299541dd0ac51cee2
+PowerSetSetup-1.0.0.zip - SHA256: 383d9fc85e107937bf29ad75e73269aa7125f6ea609dda8299541dd0ac51cee2
+
+--------------------------------------------------
