@@ -5,6 +5,7 @@ Version: v1.02.2
 
 [Full]
 PowerSetSetup_Installer-1.02.2.exe - SHA256: 63f3f8aed617f3a2b6144d7a557ae6b3b72437805af8cb3a4cb22f08fbd103f7
+sha256.txt - SHA256: 2904c0da8551c4ece3ade3fee81a542d2df2d8355c566f0476470027f7194e20
 
 [Portable]
 PowerSetSetup-1.02.2-portable.7z - SHA256: 6a0635df467aa4711470c4c795933d8861908b434fe59f7be42927b9fa8ad9b6
