@@ -1,7 +1,8 @@
 
-name: Generate SHA256 Checksums
+name: Generate All SHA256 Checksums
 
 on:
+  workflow_dispatch:
   release:
     types: [published]
 
@@ -18,103 +19,249 @@ jobs:
         with:
           ref: main
 
-      - name: Download release assets
+      - name: Install extraction tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y software-properties-common
+          sudo add-apt-repository -y multiverse
+          sudo apt-get update
+          sudo apt-get install -y innoextract 7zip 7zip-rar
+
+      - name: Generate SHA256 for all releases
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          mkdir -p assets
-          gh release download "$TAG" \
-            --repo "$REPO" \
-            --dir assets
-
-      - name: Generate SHA256
-        env:
-          TAG: ${{ github.event.release.tag_name }}
         run: |
           python3 - <<'PY'
           import hashlib
+          import json
           import os
+          import subprocess
+          import tempfile
           from pathlib import Path
-          from datetime import datetime
 
-          tag = os.environ["TAG"]
-          files = sorted(Path("assets").iterdir())
+          repo = os.environ["REPO"]
+          env = os.environ.copy()
 
-          full = []
-          portable = []
+          def sha256(path):
+              digest = hashlib.sha256()
 
-          for file in files:
-              if not file.is_file():
-                  continue
+              with path.open("rb") as f:
+                  for chunk in iter(
+                      lambda: f.read(1024 * 1024), b""
+                  ):
+                      digest.update(chunk)
 
-              digest = hashlib.sha256(file.read_bytes()).hexdigest()
-              name = file.name
-              line = f"{name} - SHA256: {digest}"
+              return digest.hexdigest()
 
-              lower = name.lower()
+          def find_app(directory):
+              return sorted(
+                  p for p in directory.rglob("*")
+                  if p.is_file()
+                  and p.name.lower() == "powersetup.exe"
+              )
 
-              if "portable" in lower or lower.endswith(
-                  (".zip", ".7z", ".rar")
-              ):
-                  portable.append(line)
-              else:
-                  full.append(line)
+          releases = json.loads(subprocess.check_output(
+              [
+                  "gh", "release", "list",
+                  "--repo", repo,
+                  "--limit", "1000",
+                  "--json", "tagName,isDraft"
+              ],
+              text=True,
+              env=env
+          ))
+
+          releases = [
+              r for r in releases if not r["isDraft"]
+          ]
+
+          if not releases:
+              raise SystemExit("No published releases found!")
+
+          latest_tag = releases[0]["tagName"]
 
           output = [
               "PowerSetSetup SHA256 Checksums",
-              "=" * 50,
+              "=" * 60,
               "",
-              f"Version: {tag}",
-              f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
-              "",
-              "[Full]",
-              *(full or ["No files found."]),
-              "",
-              "[Portable]",
-              *(portable or ["No files found."]),
           ]
 
-          path = Path("sha256.txt")
-          old = path.read_text(encoding="utf-8") if path.exists() else ""
+          for release in releases:
+              tag = release["tagName"]
 
-          import re
-          pattern = (
-              r"(?ms)^Version: "
-              + re.escape(tag)
-              + r"\n.*?(?=^Version: |\Z)"
-          )
+              print(f"\nProcessing release: {tag}")
 
-          old = re.sub(pattern, "", old).strip()
+              full = []
+              full_apps = []
+              portable = []
+              portable_apps = []
 
-          header = (
-              "PowerSetSetup SHA256 Checksums\n"
-              + "=" * 50 + "\n\n"
-          )
+              with tempfile.TemporaryDirectory() as temp:
+                  root = Path(temp)
+                  assets_dir = root / "assets"
+                  assets_dir.mkdir()
 
-          path.write_text(
-              header + "\n".join(output[3:]) + "\n\n" + old + "\n",
+                  result = subprocess.run(
+                      [
+                          "gh", "release", "download", tag,
+                          "--repo", repo,
+                          "--dir", str(assets_dir)
+                      ],
+                      env=env,
+                      text=True,
+                      capture_output=True
+                  )
+
+                  if result.returncode != 0:
+                      print(f"Download warning: {result.stderr}")
+
+                  assets = sorted(
+                      p for p in assets_dir.iterdir()
+                      if p.is_file()
+                      and p.name.lower() != "sha256.txt"
+                  )
+
+                  for asset in assets:
+                      name = asset.name
+                      ext = asset.suffix.lower()
+                      digest = sha256(asset)
+
+                      print(f"Hashing: {name}")
+
+                      if ext in {".zip", ".7z", ".rar"}:
+                          portable.append(
+                              f"{name} - SHA256: {digest}"
+                          )
+
+                          extract_dir = root / (
+                              "portable_" + str(len(portable))
+                          )
+                          extract_dir.mkdir()
+
+                          result = subprocess.run(
+                              [
+                                  "7zz", "x", "-y",
+                                  f"-o{extract_dir}",
+                                  str(asset)
+                              ],
+                              capture_output=True,
+                              text=True
+                          )
+
+                          if result.returncode != 0:
+                              print(
+                                  f"Archive extraction warning: {name}"
+                              )
+
+                          apps = find_app(extract_dir)
+
+                          if apps:
+                              for app in apps:
+                                  portable_apps.append(
+                                      f"{app.name} "
+                                      f"(from {name}) - SHA256: "
+                                      f"{sha256(app)}"
+                                  )
+                          else:
+                              portable_apps.append(
+                                  f"PowerSetSetup.exe "
+                                  f"(from {name}) - NOT FOUND"
+                              )
+
+                      elif ext == ".exe" and "installer" in name.lower():
+                          full.append(
+                              f"{name} - SHA256: {digest}"
+                          )
+
+                          extract_dir = root / "full_app"
+                          extract_dir.mkdir(exist_ok=True)
+
+                          result = subprocess.run(
+                              [
+                                  "innoextract", "-d",
+                                  str(extract_dir), str(asset)
+                              ],
+                              capture_output=True,
+                              text=True
+                          )
+
+                          if result.returncode != 0:
+                              print(
+                                  f"InnoExtract warning: {result.stderr}"
+                              )
+
+                          apps = find_app(extract_dir)
+
+                          if apps:
+                              for app in apps:
+                                  full_apps.append(
+                                      f"{app.name} "
+                                      f"(from installer) - SHA256: "
+                                      f"{sha256(app)}"
+                                  )
+                          else:
+                              full_apps.append(
+                                  "PowerSetSetup.exe "
+                                  "(from installer) - NOT FOUND"
+                              )
+
+                      else:
+                          full.append(
+                              f"{name} - SHA256: {digest}"
+                          )
+
+              output.extend([
+                  f"Version: {tag}",
+                  "",
+                  "[Full]",
+                  *(full or ["No files found."]),
+                  "",
+                  "[Full / Application]",
+                  *(full_apps or ["No application found."]),
+                  "",
+                  "[Portable / Archives]",
+                  *(portable or ["No archives found."]),
+                  "",
+                  "[Portable / Application]",
+                  *(portable_apps or ["No application found."]),
+                  "",
+                  "=" * 60,
+                  "",
+              ])
+
+          Path("sha256.txt").write_text(
+              "\n".join(output),
               encoding="utf-8"
           )
+
+          Path("latest_release.txt").write_text(
+              latest_tag,
+              encoding="utf-8"
+          )
+
+          print("\nSHA256 generation completed!")
           PY
 
-      - name: Commit checksum file
+      - name: Commit checksum file to main
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add sha256.txt
-          git diff --cached --quiet || (
-            git commit -m "Update SHA256 checksums for ${{ github.event.release.tag_name }}"
-            git push origin HEAD:main
-          )
 
-      - name: Upload checksum to Release
+          git add sha256.txt
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Update SHA256 checksums"
+            git push origin HEAD:main
+          fi
+
+      - name: Upload SHA256 to latest Release
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          TAG: ${{ github.event.release.tag_name }}
         run: |
+          TAG=$(cat latest_release.txt)
+
           gh release upload "$TAG" sha256.txt \
             --repo "$REPO" \
             --clobber
