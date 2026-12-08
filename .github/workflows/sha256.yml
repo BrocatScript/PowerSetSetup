@@ -1,0 +1,132 @@
+
+name: Generate All SHA256 Checksums
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  checksums:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Generate checksums for all releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+          from datetime import datetime
+
+          repo = os.environ["REPO"]
+          token = os.environ["GH_TOKEN"]
+
+          env = os.environ.copy()
+          env["GH_TOKEN"] = token
+
+          releases = json.loads(subprocess.check_output(
+              ["gh", "release", "list", "--repo", repo,
+               "--limit", "1000", "--json", "tagName,isDraft,isPrerelease"],
+              env=env
+          ))
+
+          releases.sort(key=lambda r: r["tagName"], reverse=True)
+
+          output = [
+              "PowerSetSetup SHA256 Checksums",
+              "=" * 50,
+              "",
+          ]
+
+          for release in releases:
+              if release["isDraft"]:
+                  continue
+
+              tag = release["tagName"]
+              print(f"Processing {tag}...")
+
+              folder = Path("assets") / tag
+              folder.mkdir(parents=True, exist_ok=True)
+
+              subprocess.run(
+                  ["gh", "release", "download", tag,
+                   "--repo", repo, "--dir", str(folder)],
+                  env=env,
+                  check=True
+              )
+
+              files = sorted(
+                  p for p in folder.iterdir() if p.is_file()
+              )
+
+              full = []
+              portable = []
+
+              for file in files:
+                  digest = hashlib.sha256(
+                      file.read_bytes()
+                  ).hexdigest()
+
+                  line = f"{file.name} - SHA256: {digest}"
+                  name = file.name.lower()
+
+                  if "portable" in name or name.endswith(
+                      (".zip", ".7z", ".rar")
+                  ):
+                      portable.append(line)
+                  else:
+                      full.append(line)
+
+              output.extend([
+                  f"Version: {tag}",
+                  "",
+                  "[Full]",
+                  *(full or ["No files found."]),
+                  "",
+                  "[Portable]",
+                  *(portable or ["No files found."]),
+                  "",
+                  "-" * 50,
+                  "",
+              ])
+
+          Path("sha256.txt").write_text(
+              "\n".join(output),
+              encoding="utf-8"
+          )
+          PY
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sha256.txt
+          git diff --cached --quiet || (
+            git commit -m "Generate SHA256 checksums for all releases"
+            git push origin HEAD:main
+          )
+
+      - name: Upload checksum file to latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          TAG=$(gh release list --repo "$REPO" \
+            --limit 1 --json tagName --jq '.[0].tagName')
+
+          if [ -n "$TAG" ]; then
+            gh release upload "$TAG" sha256.txt \
+              --repo "$REPO" --clobber
+          fi
