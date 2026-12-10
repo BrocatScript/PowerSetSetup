@@ -545,11 +545,14 @@
    -> PowerSetSetup-1.0.2build1.7z: 11 (+2)
    -> PowerSetSetup-1.0.2build1.zip: 11 (+2)
    -> PowerSetSetup-1.02.2-portable.7z: 9 (+2)
-   -> PowerSetSetup-1.0.2build1.rar: 8 (+2)
    -> PowerSetSetup-1.0.0.zip: 8 (+2)
-   -> PowerSetSetup-1.02.2-portable.rar: 7 (+2)
+   -> PowerSetSetup-1.0.2build1.rar: 8 (+2)
    -> PowerSetSetup-1.0.2beta.1.zip: 7 (+2)
    -> PowerSetSetup-1.0.0.rar: 7 (+2)
+   -> PowerSetSetup-1.02.2-portable.rar: 7 (+2)
    -> PowerSetSetup-1.0.1.rar: 4 (+2)
    -> PowerSetSetup-1.0.1.zip: 4 (+2)
+
+[10.12.2026] Всего установок: 891 (+4 за день)
+   -> PowerSetSetup_Installer-1.02.2.exe: 493 (+4)
 
