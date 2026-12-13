@@ -570,6 +570,6 @@
    -> PowerSetSetup-1.02.2-portable.zip: 28 (+2)
    -> sha256.txt: 5 (+4)
 
-[13.12.2026] Всего установок: 962 (+8 за день)
-   -> PowerSetSetup_Installer-1.02.2.exe: 552 (+8)
+[13.12.2026] Всего установок: 968 (+14 за день)
+   -> PowerSetSetup_Installer-1.02.2.exe: 558 (+14)
 
