@@ -171,6 +171,7 @@
   "2026-12-11": {"t":916,"d":{"PowerSetSetup_Installer-1.0.2.exe":1,"PowerSetSetup-1.02.2-portable.zip":1,"PowerSetSetup_Installer-1.02.2.exe":14,"sha256.txt":1}},
   "2026-12-12": {"t":954,"d":{"PowerSetSetup_Installer-1.0.2.exe":1,"PowerSetSetup-1.02.2-portable.zip":2,"PowerSetSetup_Installer-1.02.2.exe":31,"sha256.txt":4}},
   "2026-12-13": {"t":968,"d":{"PowerSetSetup_Installer-1.02.2.exe":14}},
-  "2026-12-14": {"t":971,"d":{"PowerSetSetup_Installer-1.02.2.exe":2,"PowerSetSetup_Installer-1.0.2.exe":1}}
+  "2026-12-14": {"t":971,"d":{"PowerSetSetup_Installer-1.0.2.exe":1,"PowerSetSetup_Installer-1.02.2.exe":2}},
+  "2026-12-15": {"t":983,"d":{"PowerSetSetup_Installer-1.02.2.exe":12}}
  }
 }
