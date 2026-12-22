@@ -607,6 +607,6 @@
    -> PowerSetSetup_Installer-1.0.2.exe: 153 (+1)
    -> sha256.txt: 6 (+1)
 
-[22.12.2026] Всего установок: 1088 (+6 за день)
-   -> PowerSetSetup_Installer-1.02.2.exe: 668 (+6)
+[22.12.2026] Всего установок: 1090 (+8 за день)
+   -> PowerSetSetup_Installer-1.02.2.exe: 670 (+8)
 
