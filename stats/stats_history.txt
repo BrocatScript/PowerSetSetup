@@ -646,6 +646,7 @@
 [31.12.2026] Всего установок: 1245 (+26 за день)
    -> PowerSetSetup_Installer-1.02.2.exe: 815 (+26)
 
-[01.01.2027] Всего установок: 1246 (+1 за день)
-   -> PowerSetSetup_Installer-1.02.2.exe: 816 (+1)
+[01.01.2027] Всего установок: 1252 (+7 за день)
+   -> PowerSetSetup_Installer-1.02.2.exe: 821 (+6)
+   -> PowerSetSetup_Installer-1.0.2.exe: 157 (+1)
 
